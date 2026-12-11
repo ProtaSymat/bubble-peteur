@@ -1,16 +1,17 @@
 {
-  "name": "bubble-shooter-game",
+  "name": "bubble-peteur",
+  "private": true,
   "version": "1.0.0",
-  "main": "bubble-shooter-example.js",
+  "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview",
-    "start": "node main.js"
+    "preview": "vite preview"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "devDependencies": {},
-  "description": ""
+  "devDependencies": {
+    "vite": "^8.4.2"
+  },
+  "dependencies": {
+    "@fontsource/luckiest-guy": "^5.3.1"
+  }
 }

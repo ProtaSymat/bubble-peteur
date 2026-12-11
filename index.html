@@ -1,14 +1,57 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bubble Péteur</title>
-<script type='text/javascript' src='game.js'></script>
+<script type="module" src="/src/main.js"></script>
 </head>
+<body>
+<main class="app">
+  <h1 class="logo" aria-label="Bubble Péteur">
+    <span class="logo-word" data-text="Bubble"></span>
+    <span class="logo-word logo-word--green" data-text="Péteur"></span>
+  </h1>
 
-<body style="background-color: gray;">
+  <div class="stage">
+    <canvas id="viewport" width="628" height="556"></canvas>
 
-<canvas style="margin-left: 30%;" id="viewport" width="628" height="628"></canvas></div>
+    <div class="overlay" id="screen-title">
+      <div class="panel">
+        <p class="panel-title">Prêt à péter des bulles&nbsp;?</p>
+        <p class="panel-text">Vise avec la souris et clique pour tirer.<br>Colle 3 têtes pareilles pour les faire éclater&nbsp;!</p>
+        <button class="btn btn--green btn--big" data-play>Jouer</button>
+      </div>
+    </div>
+
+    <div class="overlay" id="screen-end" hidden>
+      <div class="panel">
+        <p class="panel-title" id="end-title">Perdu&nbsp;!</p>
+        <p class="panel-score">Score <strong id="end-score">0</strong></p>
+        <p class="panel-best" id="end-best">Record 0</p>
+        <button class="btn btn--green btn--big" data-play>Rejouer</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="toolbar">
+    <button class="btn btn--small btn--toggle" id="toggle-sfx" aria-pressed="true"><span class="led"></span>Bruitages</button>
+    <button class="btn btn--small btn--toggle" id="toggle-music" aria-pressed="true"><span class="led"></span>Musique</button>
+    <button class="btn btn--small btn--orange" id="open-skins">Mes têtes</button>
+  </nav>
+</main>
+
+<dialog class="panel panel--dialog" id="skins">
+  <p class="panel-title">Mets tes têtes dans les bulles&nbsp;!</p>
+  <p class="panel-text">Clique sur une bulle pour choisir une photo, ou fais glisser une image dessus.</p>
+  <div class="slots" id="slots"></div>
+  <p class="skins-msg" id="skins-msg" role="status"></p>
+  <div class="dialog-actions">
+    <button class="btn btn--small btn--blue" id="skins-all">Une photo pour toutes</button>
+    <button class="btn btn--small" id="skins-reset">Têtes d'origine</button>
+    <button class="btn btn--small btn--green" id="skins-close">C'est bon&nbsp;!</button>
+  </div>
+  <input type="file" id="skins-file" accept="image/*" hidden>
+</dialog>
 </body>
-
-</html> 
+</html>
