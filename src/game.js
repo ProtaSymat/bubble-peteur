@@ -182,6 +182,7 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
     return [...seen];
   }
 
+  
   function randomColor() {
     const left = colorsLeft();
     return left.length ? left[randInt(0, left.length - 1)] : randInt(0, skin.length - 1);
