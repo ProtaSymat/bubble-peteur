@@ -7,8 +7,6 @@ npm install
 npm run dev
 ```
 
-Puis ouvrir http://localhost:5184
-
 ## Version de production
 
 ```bash
