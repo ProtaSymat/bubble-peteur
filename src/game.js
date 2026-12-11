@@ -181,7 +181,6 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
     eachTile((t) => t.type >= 0 && seen.add(t.type));
     return [...seen];
   }
-
   
   function randomColor() {
     const left = colorsLeft();
