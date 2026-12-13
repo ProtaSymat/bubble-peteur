@@ -4,7 +4,7 @@ import { createGame } from "./game.js";
 import { sound } from "./sound.js";
 import { createCropper } from "./crop.js";
 import * as ranking from "./leaderboard.js";
-import { readHash, writeHash } from "./share.js";
+import { canShorten, downloadHeads, idFor, linkLong, linkPack, readLink, uploadHeads } from "./share.js";
 import {
   COLORS,
   COUNT,
@@ -46,6 +46,9 @@ let spriteToken = 0;
 let lastScore = 0;
 let endToken = 0;
 let boardToken = 0;
+let linkVersion = 0;
+let syncTimer = 0;
+let toastTimer = 0;
 
 function buildLogo() {
   let index = 0;
@@ -240,8 +243,53 @@ async function refreshSprites() {
   if (token !== spriteToken) return;
   sprites = next;
   game.setSprites(sprites);
-  writeHash(getCustom());
   renderSlots();
+}
+
+function toast(text) {
+  const node = $("#toast");
+  node.textContent = text;
+  node.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    node.hidden = true;
+  }, 3200);
+}
+
+function syncLink() {
+  clearTimeout(syncTimer);
+  syncTimer = 0;
+  const version = linkVersion;
+  const list = getCustom();
+  return (async () => {
+    if (!list.some(Boolean) || !canShorten) return;
+    try {
+      const id = await uploadHeads(list);
+      if (id && version === linkVersion) linkPack(id);
+    } catch {}
+  })();
+}
+
+async function headsChanged() {
+  linkVersion++;
+  linkLong(getCustom());
+  clearTimeout(syncTimer);
+  if (canShorten && hasCustom()) syncTimer = setTimeout(syncLink, 1200);
+  await refreshSprites();
+}
+
+async function openPack(id) {
+  if ((await idFor(getCustom())) === id) return;
+  try {
+    const list = await downloadHeads(id, COUNT);
+    if (!list) throw new Error("pack");
+    replaceCustom(list);
+    linkVersion++;
+    await refreshSprites();
+    toast("Têtes partagées chargées !");
+  } catch {
+    toast("Impossible de charger les têtes de ce lien.");
+  }
 }
 
 function renderSlots() {
@@ -274,7 +322,7 @@ function renderSlots() {
       reset.addEventListener("click", async () => {
         setCustom(i, null);
         say("");
-        await refreshSprites();
+        await headsChanged();
       });
       slot.append(reset);
     }
@@ -327,7 +375,7 @@ async function placePhoto(target, img) {
   const saved = target === "all" ? setAllCustom(data) : setCustom(target, data);
   say(saved ? "" : "Plus de place sur cet appareil : la photo reste seulement dans le lien.");
   sound.click();
-  await refreshSprites();
+  await headsChanged();
 }
 
 async function editSlot(target) {
@@ -340,6 +388,11 @@ async function editSlot(target) {
 
 async function shareHeads() {
   sound.click();
+  if (canShorten && hasCustom()) {
+    say("Préparation du lien…", true);
+    await syncLink();
+    say("");
+  }
   const url = location.href;
   if (navigator.share) {
     try {
@@ -347,6 +400,10 @@ async function shareHeads() {
       return;
     } catch (e) {
       if (e.name === "AbortError") return;
+      if (e.name === "NotAllowedError") {
+        say("Lien prêt ! Appuie encore sur « Partager le lien ».", true);
+        return;
+      }
     }
   }
   try {
@@ -381,7 +438,7 @@ function setupSkins() {
     resetCustom();
     say("");
     sound.click();
-    await refreshSprites();
+    await headsChanged();
   });
   shareButton.addEventListener("click", shareHeads);
   fileInput.addEventListener("change", async () => {
@@ -398,10 +455,12 @@ function setupSkins() {
     if (e.target === dialog) dialog.close();
   });
   window.addEventListener("hashchange", async () => {
-    const list = readHash(COUNT);
-    if (!list) return;
-    replaceCustom(list);
-    await refreshSprites();
+    const link = readLink(COUNT);
+    if (link?.id) openPack(link.id);
+    else if (link?.list) {
+      replaceCustom(link.list);
+      await headsChanged();
+    }
   });
 }
 
@@ -424,9 +483,8 @@ function setupKeys() {
 async function boot() {
   buildLogo();
   await document.fonts.load('40px "Luckiest Guy"').catch(() => {});
-  const shared = readHash(COUNT);
-  if (shared) replaceCustom(shared);
-  else writeHash(getCustom());
+  const link = readLink(COUNT);
+  if (link?.list) replaceCustom(link.list);
   sprites = await buildSprites();
   game = createGame($("#viewport"), { sprites, colors: COLORS, onEnd: showEnd });
   fit();
@@ -437,6 +495,11 @@ async function boot() {
   setupSkins();
   setupBoard();
   setupKeys();
+  if (link?.id) openPack(link.id);
+  else {
+    linkLong(getCustom());
+    if (canShorten && hasCustom()) syncTimer = setTimeout(syncLink, 1500);
+  }
   if (isChristmas()) {
     import("./christmas.js").then(({ startChristmas }) => startChristmas({ logo: $(".logo"), stage }));
   }

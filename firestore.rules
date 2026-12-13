@@ -26,5 +26,18 @@ service cloud.firestore {
       allow update: if owner() && valid() && request.resource.data.score >= resource.data.score;
       allow delete: if false;
     }
+
+    match /packs/{id} {
+      allow get: if id.matches('^[A-Za-z0-9_-]{10}$');
+      allow list: if false;
+      allow create: if request.auth != null
+        && id.matches('^[A-Za-z0-9_-]{10}$')
+        && request.resource.data.keys().hasOnly(['data', 'createdAt'])
+        && request.resource.data.keys().hasAll(['data', 'createdAt'])
+        && request.resource.data.data is bytes
+        && request.resource.data.data.size() <= 200000
+        && request.resource.data.createdAt == request.time;
+      allow update, delete: if false;
+    }
   }
 }

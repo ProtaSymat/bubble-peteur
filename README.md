@@ -29,7 +29,7 @@ Sur téléphone en portrait, le plateau passe en 11 colonnes et s'allonge pour r
 
 Par défaut les boules sont des boules de couleur classiques. Bouton « Mes têtes » sous le jeu : touche (ou clique) une boule, choisis une photo, puis place-la pile dans le rond (glisser pour déplacer, pincer / molette / curseur pour zoomer). Toucher une boule qui a déjà une photo permet de la recadrer ou d'en choisir une autre.
 
-Les photos sont enregistrées dans le navigateur **et dans le lien** de la page (après le `#`). Le bouton « Partager le lien » envoie ou copie ce lien : la personne qui l'ouvre joue directement avec tes têtes. Compte environ 3 à 4 Ko de lien par photo différente.
+Les photos sont enregistrées dans le navigateur **et dans le lien** de la page. Avec Firebase configuré, le lien est court (`…/#p=95xza6s0it`) : les photos sont rangées dans Firestore et le code est une empreinte de leur contenu, vérifiée à l'ouverture. Sans Firebase ou hors ligne, le lien contient directement les photos (`#t=…`, environ 3 à 4 Ko par photo différente). Les anciens liens longs restent valables et sont convertis en lien court. Le bouton « Partager le lien » envoie ou copie ce lien : la personne qui l'ouvre joue directement avec tes têtes.
 
 ## Classement mondial (Firebase)
 
