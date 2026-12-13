@@ -27,4 +27,27 @@ Sur téléphone en portrait, le plateau passe en 11 colonnes et s'allonge pour r
 
 ## Mettre ses propres têtes
 
-Bouton « Mes têtes » sous le jeu : clique sur une bulle (ou glisse une image dessus) pour la remplacer par une photo. Les photos restent enregistrées dans le navigateur.
+Par défaut les boules sont des boules de couleur classiques. Bouton « Mes têtes » sous le jeu : touche (ou clique) une boule, choisis une photo, puis place-la pile dans le rond (glisser pour déplacer, pincer / molette / curseur pour zoomer). Toucher une boule qui a déjà une photo permet de la recadrer ou d'en choisir une autre.
+
+Les photos sont enregistrées dans le navigateur **et dans le lien** de la page (après le `#`). Le bouton « Partager le lien » envoie ou copie ce lien : la personne qui l'ouvre joue directement avec tes têtes. Compte environ 3 à 4 Ko de lien par photo différente.
+
+## Classement mondial (Firebase)
+
+Le classement est désactivé tant que la config Firebase n'est pas renseignée (les boutons n'apparaissent pas).
+
+1. Crée un projet sur <https://console.firebase.google.com> puis ajoute une **application Web** : Firebase affiche un objet `firebaseConfig`.
+2. **Authentication** → Sign-in method → active **Anonyme**.
+3. **Firestore Database** → crée la base, puis onglet **Règles** : colle le contenu de `firestore.rules` et publie.
+4. Copie `.env.example` en `.env` et remplis-le avec les valeurs de `firebaseConfig` :
+
+```bash
+VITE_FIREBASE_API_KEY=...
+VITE_FIREBASE_AUTH_DOMAIN=...
+VITE_FIREBASE_PROJECT_ID=...
+VITE_FIREBASE_APP_ID=...
+```
+
+Ces valeurs ne sont pas secrètes (elles finissent dans le JS du site) : c'est `firestore.rules` qui protège la base. Le `.env` peut donc être commité, ou ces variables peuvent être déclarées chez l'hébergeur avant le build.
+
+Chaque joueur a une seule ligne au classement (son meilleur score), liée à un compte anonyme créé à son premier envoi. Le pseudo est demandé une fois puis les scores suivants partent tout seuls.
+

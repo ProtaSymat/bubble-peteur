@@ -2,7 +2,22 @@ import "@fontsource/luckiest-guy";
 import "./style.css";
 import { createGame } from "./game.js";
 import { sound } from "./sound.js";
-import { COLORS, COUNT, buildSprites, fileToSquare, readCustom, resetCustom, setAllCustom, setCustom } from "./skins.js";
+import { createCropper } from "./crop.js";
+import * as ranking from "./leaderboard.js";
+import { readHash, writeHash } from "./share.js";
+import {
+  COLORS,
+  COUNT,
+  buildSprites,
+  fileToImage,
+  getCustom,
+  hasCustom,
+  loadImage,
+  replaceCustom,
+  resetCustom,
+  setAllCustom,
+  setCustom,
+} from "./skins.js";
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -14,10 +29,23 @@ const dialog = $("#skins");
 const slots = $("#slots");
 const fileInput = $("#skins-file");
 const message = $("#skins-msg");
+const shareButton = $("#skins-share");
+const boardDialog = $("#board");
+const boardList = $("#board-list");
+const boardStatus = $("#board-status");
+const online = $("#online");
+const onlineName = $("#online-name");
+const onlineSend = $("#online-send");
+const onlineStatus = $("#online-status");
 
 let game;
 let sprites;
-let pickTarget = null;
+let cropper;
+let pickResolve = null;
+let spriteToken = 0;
+let lastScore = 0;
+let endToken = 0;
+let boardToken = 0;
 
 function buildLogo() {
   let index = 0;
@@ -33,8 +61,6 @@ function buildLogo() {
   });
 }
 
-// Le plateau prend toute la place disponible : grille en portrait sur téléphone,
-// grille d'origine en paysage. Le cadre garde exactement les proportions du jeu.
 function fit() {
   if (!game) return;
   const box = arena.getBoundingClientRect();
@@ -60,6 +86,7 @@ function play() {
   endScreen.hidden = true;
   fit();
   game.start();
+  ranking.warm();
 }
 
 function showEnd({ won, score, best, record }) {
@@ -69,6 +96,116 @@ function showEnd({ won, score, best, record }) {
   bestLine.textContent = record ? "Nouveau record !" : `Record ${best}`;
   bestLine.classList.toggle("is-record", record);
   endScreen.hidden = false;
+  if (ranking.enabled) prepareOnline(score);
+}
+
+function setOnline(text, tone = "") {
+  onlineStatus.textContent = text;
+  onlineStatus.dataset.tone = tone;
+}
+
+function prepareOnline(score) {
+  endToken++;
+  lastScore = score;
+  onlineSend.disabled = false;
+  online.hidden = score <= 0;
+  setOnline("");
+  if (score <= 0) return;
+  onlineName.value = ranking.savedName();
+  if (onlineName.value) sendScore();
+}
+
+async function sendScore() {
+  const name = ranking.cleanName(onlineName.value);
+  if (!name) {
+    setOnline("Choisis un pseudo pour entrer au classement.", "error");
+    return;
+  }
+  const token = endToken;
+  onlineName.value = name;
+  ranking.saveName(name);
+  onlineSend.disabled = true;
+  setOnline("Envoi du score…");
+  try {
+    const { best, improved, rank } = await ranking.submitScore(name, lastScore);
+    if (token !== endToken) return;
+    setOnline(
+      improved
+        ? `${ranking.ordinal(rank)} au classement mondial !`
+        : `Ton record en ligne : ${best} (${ranking.ordinal(rank)} mondial)`,
+      "ok",
+    );
+  } catch {
+    if (token === endToken) setOnline("Classement indisponible pour le moment, réessaie.", "error");
+  } finally {
+    if (token === endToken) onlineSend.disabled = false;
+  }
+}
+
+function boardRow({ rank, name, score, me }) {
+  const row = document.createElement("li");
+  row.className = "board-row";
+  row.classList.toggle("is-me", me);
+  row.dataset.rank = rank;
+  const place = document.createElement("span");
+  place.className = "board-rank";
+  place.textContent = rank;
+  const who = document.createElement("span");
+  who.className = "board-name";
+  who.textContent = name;
+  const points = document.createElement("span");
+  points.className = "board-score";
+  points.textContent = score.toLocaleString("fr-FR");
+  row.append(place, who, points);
+  return row;
+}
+
+async function loadBoard() {
+  const token = ++boardToken;
+  boardStatus.textContent = "Chargement…";
+  boardList.replaceChildren();
+  try {
+    const { rows, mine } = await ranking.fetchTop();
+    if (token !== boardToken) return;
+    const items = rows.map(boardRow);
+    if (mine) {
+      const gap = document.createElement("li");
+      gap.className = "board-gap";
+      gap.setAttribute("aria-hidden", "true");
+      gap.textContent = "…";
+      items.push(gap, boardRow(mine));
+    }
+    boardList.replaceChildren(...items);
+    boardStatus.textContent = rows.length ? "" : "Personne pour l'instant : à toi de jouer !";
+  } catch {
+    if (token === boardToken) boardStatus.textContent = "Classement indisponible pour le moment.";
+  }
+}
+
+function setupBoard() {
+  if (!ranking.enabled) return;
+  document.querySelectorAll("[data-board]").forEach((button) => {
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      sound.unlock();
+      sound.click();
+      boardDialog.showModal();
+      loadBoard();
+    });
+  });
+  $("#board-close").addEventListener("click", () => boardDialog.close());
+  $("#board-refresh").addEventListener("click", () => {
+    sound.click();
+    loadBoard();
+  });
+  boardDialog.addEventListener("click", (e) => {
+    if (e.target === boardDialog) boardDialog.close();
+  });
+  $("#online-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    onlineName.blur();
+    sendScore();
+  });
 }
 
 function setupToggle(button, get, set) {
@@ -83,18 +220,23 @@ function setupToggle(button, get, set) {
   });
 }
 
-function say(text) {
+function say(text, ok = false) {
   message.textContent = text;
+  message.classList.toggle("is-ok", ok);
 }
 
 async function refreshSprites() {
-  sprites = await buildSprites();
+  const token = ++spriteToken;
+  const next = await buildSprites();
+  if (token !== spriteToken) return;
+  sprites = next;
   game.setSprites(sprites);
+  writeHash(getCustom());
   renderSlots();
 }
 
 function renderSlots() {
-  const custom = readCustom();
+  const custom = getCustom();
   slots.replaceChildren();
   for (let i = 0; i < COUNT; i++) {
     const slot = document.createElement("div");
@@ -103,14 +245,14 @@ function renderSlots() {
     const pick = document.createElement("button");
     pick.className = "slot-pick";
     pick.type = "button";
-    pick.title = "Changer cette tête";
-    pick.setAttribute("aria-label", `Changer la tête numéro ${i + 1}`);
+    pick.title = custom[i] ? "Recadrer ou changer cette tête" : "Mettre une photo sur cette boule";
+    pick.setAttribute("aria-label", `${pick.title}, boule numéro ${i + 1}`);
     const preview = document.createElement("canvas");
-    preview.width = 128;
-    preview.height = 128;
-    preview.getContext("2d").drawImage(sprites[i], 0, 0, 128, 128);
+    preview.width = sprites[i].width;
+    preview.height = sprites[i].height;
+    preview.getContext("2d").drawImage(sprites[i], 0, 0);
     pick.append(preview);
-    pick.addEventListener("click", () => choose(i));
+    pick.addEventListener("click", () => editSlot(i));
     slot.append(pick);
 
     if (custom[i]) {
@@ -118,8 +260,8 @@ function renderSlots() {
       reset.className = "slot-reset";
       reset.type = "button";
       reset.textContent = "×";
-      reset.title = "Remettre la tête d'origine";
-      reset.setAttribute("aria-label", `Remettre la tête d'origine numéro ${i + 1}`);
+      reset.title = "Remettre la boule classique";
+      reset.setAttribute("aria-label", `Remettre la boule classique numéro ${i + 1}`);
       reset.addEventListener("click", async () => {
         setCustom(i, null);
         say("");
@@ -133,42 +275,86 @@ function renderSlots() {
       slot.classList.add("is-drop");
     });
     slot.addEventListener("dragleave", () => slot.classList.remove("is-drop"));
-    slot.addEventListener("drop", (e) => {
+    slot.addEventListener("drop", async (e) => {
       e.preventDefault();
       slot.classList.remove("is-drop");
       const file = e.dataTransfer.files[0];
-      if (file) applyFile(file, i);
+      if (!file) return;
+      const img = await readFile(file);
+      if (img) placePhoto(i, img);
     });
 
     slots.append(slot);
   }
+  shareButton.hidden = !hasCustom();
 }
 
-function choose(target) {
-  pickTarget = target;
-  fileInput.value = "";
-  fileInput.click();
+function pickImage() {
+  pickResolve?.(null);
+  return new Promise((resolve) => {
+    pickResolve = resolve;
+    fileInput.value = "";
+    fileInput.click();
+  });
 }
 
-async function applyFile(file, target) {
-  if (!file.type.startsWith("image/")) {
+async function readFile(file) {
+  if (file.type && !file.type.startsWith("image/")) {
     say("Ce fichier n'est pas une image.");
-    return;
+    return null;
   }
-  let data;
   try {
-    data = await fileToSquare(file);
+    return await fileToImage(file);
   } catch {
     say("Impossible de lire cette image, essaie une photo JPG ou PNG.");
-    return;
+    return null;
   }
+}
+
+async function placePhoto(target, img) {
+  say("");
+  const data = await cropper.open(img, COLORS[target === "all" ? 0 : target]);
+  if (!data) return;
   const saved = target === "all" ? setAllCustom(data) : setCustom(target, data);
-  say(saved ? "" : "Plus de place pour garder cette photo.");
+  say(saved ? "" : "Plus de place sur cet appareil : la photo reste seulement dans le lien.");
   sound.click();
   await refreshSprites();
 }
 
+async function editSlot(target) {
+  const current = target === "all" ? null : getCustom()[target];
+  let img = null;
+  if (current) img = await loadImage(current).catch(() => null);
+  if (!img) img = await pickImage();
+  if (img) placePhoto(target, img);
+}
+
+async function shareHeads() {
+  sound.click();
+  const url = location.href;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: "Bubble Péteur", text: "Viens péter mes têtes !", url });
+      return;
+    } catch (e) {
+      if (e.name === "AbortError") return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    say("Lien copié ! Envoie-le pour partager tes têtes.", true);
+  } catch {
+    say("Copie le lien dans la barre d'adresse pour partager tes têtes.", true);
+  }
+}
+
 function setupSkins() {
+  cropper = createCropper({
+    dialog: $("#crop"),
+    canvas: $("#crop-view"),
+    zoom: $("#crop-zoom"),
+    onPick: pickImage,
+  });
   $("#open-skins").addEventListener("click", (e) => {
     sound.unlock();
     sound.click();
@@ -178,25 +364,41 @@ function setupSkins() {
     e.currentTarget.blur();
   });
   $("#skins-close").addEventListener("click", () => dialog.close());
-  $("#skins-all").addEventListener("click", () => choose("all"));
+  $("#skins-all").addEventListener("click", async () => {
+    const img = await pickImage();
+    if (img) placePhoto("all", img);
+  });
   $("#skins-reset").addEventListener("click", async () => {
     resetCustom();
     say("");
     sound.click();
     await refreshSprites();
   });
-  fileInput.addEventListener("change", () => {
+  shareButton.addEventListener("click", shareHeads);
+  fileInput.addEventListener("change", async () => {
+    const resolve = pickResolve;
+    pickResolve = null;
     const file = fileInput.files[0];
-    if (file && pickTarget !== null) applyFile(file, pickTarget);
+    resolve?.(file ? await readFile(file) : null);
+  });
+  fileInput.addEventListener("cancel", () => {
+    pickResolve?.(null);
+    pickResolve = null;
   });
   dialog.addEventListener("click", (e) => {
     if (e.target === dialog) dialog.close();
+  });
+  window.addEventListener("hashchange", async () => {
+    const list = readHash(COUNT);
+    if (!list) return;
+    replaceCustom(list);
+    await refreshSprites();
   });
 }
 
 function setupKeys() {
   window.addEventListener("keydown", (e) => {
-    if (dialog.open) return;
+    if (document.querySelector("dialog[open]") || e.target.closest?.("input, textarea, select")) return;
     const screen = visibleScreen();
     if (screen) {
       if ((e.code === "Space" || e.code === "Enter") && !e.repeat) {
@@ -213,6 +415,9 @@ function setupKeys() {
 async function boot() {
   buildLogo();
   await document.fonts.load('40px "Luckiest Guy"').catch(() => {});
+  const shared = readHash(COUNT);
+  if (shared) replaceCustom(shared);
+  else writeHash(getCustom());
   sprites = await buildSprites();
   game = createGame($("#viewport"), { sprites, colors: COLORS, onEnd: showEnd });
   fit();
@@ -221,6 +426,7 @@ async function boot() {
   setupToggle($("#toggle-sfx"), () => sound.sfx, sound.setSfx);
   setupToggle($("#toggle-music"), () => sound.music, sound.setMusic);
   setupSkins();
+  setupBoard();
   setupKeys();
 }
 

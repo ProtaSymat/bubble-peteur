@@ -32,6 +32,7 @@
             <br>Colle 3 têtes pareilles pour les faire éclater&nbsp;!
           </p>
           <button class="btn btn--green btn--big" data-play>Jouer</button>
+          <button class="btn btn--small btn--orange panel-board" data-board hidden>Classement mondial</button>
         </div>
       </div>
 
@@ -40,7 +41,15 @@
           <p class="panel-title" id="end-title">Perdu&nbsp;!</p>
           <p class="panel-score">Score <strong id="end-score">0</strong></p>
           <p class="panel-best" id="end-best">Record 0</p>
+          <div class="online" id="online" hidden>
+            <form class="online-form" id="online-form">
+              <input class="online-name" id="online-name" type="text" maxlength="16" placeholder="Ton pseudo" autocomplete="nickname" autocapitalize="off" spellcheck="false" enterkeyhint="send" aria-label="Ton pseudo pour le classement" required>
+              <button class="btn btn--small btn--blue" type="submit" id="online-send">Envoyer</button>
+            </form>
+            <p class="online-status" id="online-status" role="status"></p>
+          </div>
           <button class="btn btn--green btn--big" data-play>Rejouer</button>
+          <button class="btn btn--small btn--orange panel-board" data-board hidden>Classement mondial</button>
         </div>
       </div>
     </div>
@@ -56,17 +65,47 @@
 <dialog class="panel panel--dialog" id="skins">
   <p class="panel-title">Mets tes têtes dans les bulles&nbsp;!</p>
   <p class="panel-text">
-    <span class="only-touch">Touche une bulle pour choisir une photo.</span>
-    <span class="only-mouse">Clique sur une bulle pour choisir une photo, ou fais glisser une image dessus.</span>
+    <span class="only-touch">Touche une boule pour y mettre une photo, puis place-la pile dans le rond.</span>
+    <span class="only-mouse">Clique sur une boule (ou glisse une image dessus) pour y mettre une photo, puis place-la pile dans le rond.</span>
   </p>
   <div class="slots" id="slots"></div>
   <p class="skins-msg" id="skins-msg" role="status"></p>
   <div class="dialog-actions">
     <button class="btn btn--small btn--blue" id="skins-all">Une photo pour toutes</button>
-    <button class="btn btn--small" id="skins-reset">Têtes d'origine</button>
+    <button class="btn btn--small btn--orange" id="skins-share" hidden>Partager le lien</button>
+    <button class="btn btn--small" id="skins-reset">Boules classiques</button>
     <button class="btn btn--small btn--green" id="skins-close">C'est bon&nbsp;!</button>
   </div>
   <input type="file" id="skins-file" accept="image/*" hidden>
+</dialog>
+
+<dialog class="panel panel--dialog panel--board" id="board">
+  <p class="panel-title">Classement mondial</p>
+  <ol class="board-list" id="board-list"></ol>
+  <p class="board-status" id="board-status" role="status"></p>
+  <div class="dialog-actions">
+    <button class="btn btn--small btn--blue" id="board-refresh">Actualiser</button>
+    <button class="btn btn--small btn--green" id="board-close">Fermer</button>
+  </div>
+</dialog>
+
+<dialog class="panel panel--dialog panel--crop" id="crop">
+  <p class="panel-title">Place ta photo&nbsp;!</p>
+  <p class="panel-text">
+    <span class="only-touch">Glisse pour déplacer, pince pour zoomer.</span>
+    <span class="only-mouse">Glisse pour déplacer, molette ou curseur pour zoomer.</span>
+  </p>
+  <canvas class="crop-view" id="crop-view" width="320" height="320" tabindex="0" aria-label="Cadrage de la photo : flèches pour déplacer, plus et moins pour zoomer"></canvas>
+  <label class="crop-zoom">
+    <span aria-hidden="true">−</span>
+    <input type="range" id="crop-zoom" min="0" max="1" step="0.001" value="0" aria-label="Zoom">
+    <span aria-hidden="true">+</span>
+  </label>
+  <div class="dialog-actions">
+    <button class="btn btn--small btn--blue" data-crop-pick>Autre photo</button>
+    <button class="btn btn--small" data-crop-cancel>Annuler</button>
+    <button class="btn btn--small btn--green" data-crop-ok>Valider</button>
+  </div>
 </dialog>
 </body>
 </html>

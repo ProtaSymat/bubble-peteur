@@ -1,2 +1,8 @@
 node_modules
 dist
+.env.local
+*.local
+firebase-debug.log
+firestore-debug.log
+.env
+.env.example

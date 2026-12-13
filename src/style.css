@@ -17,6 +17,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   margin: 0;
@@ -43,7 +47,6 @@ body {
   -webkit-touch-callout: none;
 }
 
-/* Mobile d'abord : logo compact en haut, plateau qui prend toute la place, boutons en bas. */
 .app {
   height: 100%;
   display: flex;
@@ -105,7 +108,6 @@ body {
   padding: 7px;
 }
 
-/* La largeur exacte est calculée par main.js (fit) pour coller aux proportions du plateau. */
 .stage {
   --ratio: 1.13;
   position: relative;
@@ -133,10 +135,17 @@ body {
 .overlay {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 16px;
   background: rgba(27, 27, 58, 0.45);
+}
+
+.overlay > .panel {
+  min-width: 0;
+  max-width: min(440px, 100%);
+  margin: auto;
 }
 
 .overlay[hidden] {
@@ -417,6 +426,59 @@ body {
   color: #d42e2e;
 }
 
+.skins-msg.is-ok {
+  color: #2f8a1b;
+}
+
+.panel--crop {
+  width: min(400px, calc(100vw - 24px));
+  padding: 16px 16px 20px;
+}
+
+.crop-view {
+  display: block;
+  width: min(320px, 100%, calc(100dvh - 300px));
+  min-width: 200px;
+  aspect-ratio: 1;
+  height: auto;
+  margin: 0 auto;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  cursor: grab;
+  touch-action: none;
+}
+
+.crop-view:active {
+  cursor: grabbing;
+}
+
+.crop-view:focus {
+  outline: none;
+}
+
+.crop-view:focus-visible {
+  outline: 3px dashed var(--ink);
+  outline-offset: 3px;
+}
+
+.crop-zoom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 320px;
+  margin: 14px auto 16px;
+  font-family: var(--title);
+  font-size: 24px;
+  line-height: 1;
+}
+
+.crop-zoom input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  accent-color: var(--orange);
+}
+
 .dialog-actions {
   display: flex;
   flex-wrap: wrap;
@@ -438,7 +500,6 @@ body {
   }
 }
 
-/* Téléphone à l'horizontale : logo et boutons sur le côté pour garder toute la hauteur au plateau. */
 @media (orientation: landscape) and (max-height: 540px) {
   .app {
     display: grid;
@@ -489,7 +550,6 @@ body {
   }
 }
 
-/* Grand écran : on retrouve le cadre épais et les espacements généreux. */
 @media (min-width: 720px) and (min-height: 640px) {
   .app {
     justify-content: center;
@@ -534,4 +594,146 @@ body {
   .panel-best.is-record {
     animation: none;
   }
+}
+
+.panel-board {
+  display: block;
+  margin: 16px auto 0;
+  font-size: clamp(14px, 4.2vw, 18px);
+  white-space: nowrap;
+}
+
+.online {
+  margin: 0 0 18px;
+}
+
+.online-form {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
+.online-name {
+  flex: 1 1 120px;
+  width: 120px;
+  min-width: 0;
+  max-width: 220px;
+  padding: 8px 12px;
+  font: bold 16px "Trebuchet MS", Verdana, sans-serif;
+  color: var(--ink);
+  background: #ffffff;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.online-name:focus {
+  outline: 3px dashed var(--ink);
+  outline-offset: 2px;
+}
+
+.online-form .btn {
+  flex: none;
+  padding-inline: 12px;
+  font-size: 16px;
+}
+
+.online-status {
+  min-height: 1.3em;
+  margin: 8px 0 0;
+  font-weight: bold;
+}
+
+.online-status[data-tone="ok"] {
+  color: #2f8a1b;
+}
+
+.online-status[data-tone="error"] {
+  color: #d42e2e;
+}
+
+.panel--board {
+  width: min(440px, calc(100vw - 24px));
+}
+
+.board-list {
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.board-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  font-weight: bold;
+  border-radius: 10px;
+}
+
+.board-row:nth-child(odd) {
+  background: rgba(27, 27, 58, 0.06);
+}
+
+.board-row.is-me {
+  color: #ffffff;
+  background: var(--blue);
+  border: 3px solid var(--ink);
+}
+
+.board-rank {
+  flex: none;
+  width: 2.2em;
+  font-family: var(--title);
+  font-size: 18px;
+  text-align: center;
+}
+
+.board-row[data-rank="1"] .board-rank {
+  color: #e0a100;
+}
+
+.board-row[data-rank="2"] .board-rank {
+  color: #8a94a6;
+}
+
+.board-row[data-rank="3"] .board-rank {
+  color: #c06a2b;
+}
+
+.board-row.is-me .board-rank {
+  color: #ffffff;
+}
+
+.board-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-score {
+  flex: none;
+  font-family: var(--title);
+  font-size: 18px;
+  color: var(--orange);
+}
+
+.board-row.is-me .board-score {
+  color: #ffffff;
+}
+
+.board-gap {
+  padding: 2px 0;
+  text-align: center;
+  font-weight: bold;
+}
+
+.board-status {
+  min-height: 1.3em;
+  margin: 10px 0 14px;
+  font-weight: bold;
 }

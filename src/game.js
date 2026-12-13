@@ -34,7 +34,7 @@ const SHOOT_KEYS = ["Space", "Enter", "ArrowUp", "KeyW", "KeyZ"];
 
 const LANDSCAPE = { columns: 15, rows: 14 };
 const PORTRAIT_COLUMNS = 11;
-const PORTRAIT_ROWS = [14, 18];
+const PORTRAIT_ROWS = [14, 20];
 
 function layoutSize(columns, rows) {
   return {
@@ -43,8 +43,7 @@ function layoutSize(columns, rows) {
   };
 }
 
-// Plateau en portrait sur téléphone, plateau d'origine en paysage.
-export function pickLayout(availW, availH) {
+function pickLayout(availW, availH) {
   const ratio = availW / Math.max(1, availH);
   if (ratio >= 1) return LANDSCAPE;
   const w = layoutSize(PORTRAIT_COLUMNS, 1).w;
@@ -94,10 +93,12 @@ function makeDots(ctx) {
 }
 
 export function createGame(canvas, { sprites, colors, onEnd }) {
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d", { alpha: false });
   const dots = makeDots(ctx);
   let skin = sprites;
+  let cache = [];
   let scale = 1;
+  let dirty = true;
 
   let COLUMNS = 0;
   let ROWS = 0;
@@ -129,7 +130,7 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
     SHOOTER_Y = FIELD_BOTTOM + 44;
     NEXT_X = SHOOTER_X - (portrait ? 84 : 96);
     NEXT_Y = FIELD_BOTTOM + 54;
-    FILL_ROWS = Math.max(7, ROWS - 8);
+    FILL_ROWS = clamp(ROWS - 8, 7, 11);
     tiles = [];
     for (let c = 0; c < COLUMNS; c++) {
       tiles[c] = [];
@@ -138,7 +139,22 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
       }
     }
     resize();
+    dirty = true;
     return true;
+  }
+
+  function buildCache() {
+    const px = Math.max(1, Math.round(R * 2 * scale));
+    cache = skin.map((img) => {
+      const c = document.createElement("canvas");
+      c.width = px;
+      c.height = px;
+      const g = c.getContext("2d");
+      g.imageSmoothingQuality = "high";
+      g.drawImage(img, 0, 0, px, px);
+      return c;
+    });
+    dirty = true;
   }
 
   const player = { angle: 90, current: 0, next: 0, reload: 1, recoil: 0 };
@@ -350,11 +366,11 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
 
   function start() {
     reset();
+    dirty = true;
     state = "ready";
     sound.startMusic();
   }
 
-  // Un tir demandé trop tôt (bulle encore en vol, recharge) part dès que possible.
   function requestShot() {
     if (state === "ready" || state === "shooting") queued = true;
   }
@@ -650,8 +666,12 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
   }
 
   function drawBubble(type, x, y, sx = 1, sy = sx, rot = 0, alpha = 1) {
-    const img = skin[type];
+    const img = cache[type];
     if (!img || sx <= 0 || sy <= 0) return;
+    if (sx === 1 && sy === 1 && !rot && alpha === 1) {
+      ctx.drawImage(img, x - R, y - R, R * 2, R * 2);
+      return;
+    }
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.translate(x, y);
@@ -942,8 +962,12 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
   function frame(now) {
     const dt = Math.min((now - last) / 1000, 0.05);
     last = now;
-    update(dt);
-    render();
+    const resting = (state === "idle" || state === "over") && !effects.length && !dirty;
+    if (!resting) {
+      dirty = false;
+      update(dt);
+      render();
+    }
     requestAnimationFrame(frame);
   }
 
@@ -954,6 +978,7 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
     canvas.width = Math.round(rect.width * ratio);
     canvas.height = Math.round((rect.width * ratio * VIEW_H) / VIEW_W);
     scale = canvas.width / VIEW_W;
+    buildCache();
   }
 
   function toView(clientX, clientY) {
@@ -970,7 +995,6 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
     player.angle = a < 0 ? (a < -90 ? MAX_ANGLE : MIN_ANGLE) : clamp(a, MIN_ANGLE, MAX_ANGLE);
   }
 
-  // Doigt glissé sous le canon : le tir est annulé et le guide disparaît.
   function aimTouch(clientX, clientY) {
     touch.cancel = toView(clientX, clientY).y > SHOOTER_Y - 6;
     if (!touch.cancel && canAim()) aim(clientX, clientY);
@@ -978,8 +1002,6 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
 
   const canAim = () => state === "ready" || state === "shooting";
 
-  // Souris : on vise au survol et on tire au clic.
-  // Doigt / stylet : on glisse pour viser (le guide suit) et on tire en lâchant.
   window.addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse") {
       if (e.pointerId === touch.id) aimTouch(e.clientX, e.clientY);
@@ -1034,7 +1056,6 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
     get ratio() {
       return VIEW_W / VIEW_H;
     },
-    // Change de plateau seulement hors partie : en jeu on garde la grille et on la remet juste à l'échelle.
     layout(availW, availH) {
       if (state !== "idle" && state !== "over") return false;
       if (!configure(pickLayout(availW, availH))) return false;
@@ -1044,6 +1065,7 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
     },
     setSprites(next) {
       skin = next;
+      buildCache();
     },
     keyDown(code, repeat) {
       if (LEFT_KEYS.includes(code)) keys.left = true;

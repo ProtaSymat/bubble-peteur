@@ -1,21 +1,77 @@
-import sheetUrl from "./assets/bubble-peteurs.png";
-
 export const COLORS = ["#ef4136", "#43b649", "#3b7ddd", "#f7941d", "#ec6fc4", "#27c4e0", "#c9ced6"];
 export const COUNT = COLORS.length;
+export const HEAD_SIZE = 96;
 
+const INK = "#1b1b3a";
 const KEY = "bubble-peteur:tetes";
 const SIZE = 128;
-const STORED = 160;
+const RING = 0.2;
+const LINE = 0.08;
 
-let sheet = null;
+let custom = load();
 
-function loadImage(src) {
+function load() {
+  const empty = Array(COUNT).fill(null);
+  try {
+    const list = JSON.parse(localStorage.getItem(KEY));
+    if (Array.isArray(list)) return empty.map((_, i) => (typeof list[i] === "string" ? list[i] : null));
+  } catch {}
+  return empty;
+}
+
+function persist() {
+  try {
+    if (custom.every((item) => !item)) localStorage.removeItem(KEY);
+    else localStorage.setItem(KEY, JSON.stringify(custom));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function getCustom() {
+  return custom.slice();
+}
+
+export function hasCustom() {
+  return custom.some(Boolean);
+}
+
+export function setCustom(index, data) {
+  custom[index] = data;
+  return persist();
+}
+
+export function setAllCustom(data) {
+  custom = Array(COUNT).fill(data);
+  return persist();
+}
+
+export function replaceCustom(list) {
+  custom = Array.from({ length: COUNT }, (_, i) => list[i] || null);
+  return persist();
+}
+
+export function resetCustom() {
+  return replaceCustom([]);
+}
+
+export function loadImage(src) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error("image"));
     img.src = src;
   });
+}
+
+export async function fileToImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    return await loadImage(url);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
 function makeCanvas(size) {
@@ -27,100 +83,92 @@ function makeCanvas(size) {
   return [canvas, g];
 }
 
-export function readCustom() {
-  const empty = Array(COUNT).fill(null);
-  try {
-    const list = JSON.parse(localStorage.getItem(KEY));
-    if (Array.isArray(list)) return empty.map((_, i) => (typeof list[i] === "string" ? list[i] : null));
-  } catch {}
-  return empty;
+function mix(hex, target, amount) {
+  const a = parseInt(hex.slice(1), 16);
+  const b = parseInt(target.slice(1), 16);
+  const channel = (shift) => {
+    const x = (a >> shift) & 255;
+    const y = (b >> shift) & 255;
+    return Math.round(x + (y - x) * amount);
+  };
+  return `rgb(${channel(16)}, ${channel(8)}, ${channel(0)})`;
 }
 
-function writeCustom(list) {
-  try {
-    if (list.every((item) => !item)) localStorage.removeItem(KEY);
-    else localStorage.setItem(KEY, JSON.stringify(list));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function setCustom(index, data) {
-  const list = readCustom();
-  list[index] = data;
-  return writeCustom(list);
-}
-
-export function setAllCustom(data) {
-  return writeCustom(Array(COUNT).fill(data));
-}
-
-export function resetCustom() {
-  return writeCustom(Array(COUNT).fill(null));
-}
-
-export async function fileToSquare(file) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = await loadImage(url);
-    const w = img.naturalWidth;
-    const h = img.naturalHeight;
-    const side = Math.min(w, h);
-    const sx = (w - side) / 2;
-    const sy = h > w ? (h - side) * 0.3 : 0;
-    const [canvas, g] = makeCanvas(STORED);
-    g.fillStyle = "#ffffff";
-    g.fillRect(0, 0, STORED, STORED);
-    g.drawImage(img, sx, sy, side, side, 0, 0, STORED, STORED);
-    return canvas.toDataURL("image/jpeg", 0.85);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
-}
-
-function defaultBubble(index) {
-  const [canvas, g] = makeCanvas(SIZE);
-  g.drawImage(sheet, index * 40, 0, 40, 40, 0, 0, SIZE, SIZE);
-  return canvas;
-}
-
-function customBubble(img, color) {
-  const [canvas, g] = makeCanvas(SIZE);
-  const r = SIZE / 2;
-  g.save();
+function gloss(g, x, y, radius, alpha) {
+  g.fillStyle = `rgba(255, 255, 255, ${alpha})`;
   g.beginPath();
-  g.arc(r, r, r - 8, 0, Math.PI * 2);
-  g.clip();
-  g.drawImage(img, 0, 0, SIZE, SIZE);
-  g.restore();
-  g.lineWidth = 13;
+  g.ellipse(x - radius * 0.36, y - radius * 0.42, radius * 0.3, radius * 0.15, -0.6, 0, Math.PI * 2);
+  g.fill();
+}
+
+export function frameRadius(inner) {
+  return inner * (1 + RING + LINE);
+}
+
+export function drawFrame(g, x, y, inner, color) {
+  const ring = inner * RING;
+  const line = inner * LINE;
+  g.lineWidth = ring;
   g.strokeStyle = color;
   g.beginPath();
-  g.arc(r, r, r - 11, 0, Math.PI * 2);
+  g.arc(x, y, inner + ring / 2, 0, Math.PI * 2);
   g.stroke();
-  g.lineWidth = 5;
-  g.strokeStyle = "#ffffff";
+  g.lineWidth = line;
+  g.strokeStyle = INK;
   g.beginPath();
-  g.arc(r, r, r - 3, 0, Math.PI * 2);
+  g.arc(x, y, inner + ring + line / 2, 0, Math.PI * 2);
   g.stroke();
-  g.fillStyle = "rgba(255, 255, 255, 0.5)";
+  gloss(g, x, y, inner, 0.45);
+}
+
+function ball(color) {
+  const [canvas, g] = makeCanvas(SIZE);
+  const r = SIZE / 2;
+  const line = r * 0.07;
+  const body = r - line;
+  const shade = g.createRadialGradient(r * 0.72, r * 0.62, r * 0.08, r, r, body);
+  shade.addColorStop(0, mix(color, "#ffffff", 0.6));
+  shade.addColorStop(0.5, color);
+  shade.addColorStop(1, mix(color, "#000000", 0.32));
+  g.fillStyle = shade;
   g.beginPath();
-  g.ellipse(r * 0.62, r * 0.48, r * 0.26, r * 0.13, -0.6, 0, Math.PI * 2);
+  g.arc(r, r, body, 0, Math.PI * 2);
+  g.fill();
+  g.lineWidth = line;
+  g.strokeStyle = INK;
+  g.stroke();
+  gloss(g, r, r, body, 0.8);
+  g.fillStyle = "rgba(255, 255, 255, 0.9)";
+  g.beginPath();
+  g.arc(r * 0.5, r * 0.78, r * 0.06, 0, Math.PI * 2);
   g.fill();
   return canvas;
 }
 
+function photoBall(img, color) {
+  const [canvas, g] = makeCanvas(SIZE);
+  const r = SIZE / 2;
+  const inner = r / (1 + RING + LINE);
+  g.save();
+  g.beginPath();
+  g.arc(r, r, inner + 1, 0, Math.PI * 2);
+  g.clip();
+  g.fillStyle = "#ffffff";
+  g.fillRect(0, 0, SIZE, SIZE);
+  g.drawImage(img, r - inner, r - inner, inner * 2, inner * 2);
+  g.restore();
+  drawFrame(g, r, r, inner, color);
+  return canvas;
+}
+
 export async function buildSprites() {
-  if (!sheet) sheet = await loadImage(sheetUrl);
-  const custom = readCustom();
   return Promise.all(
     custom.map(async (src, i) => {
-      if (!src) return defaultBubble(i);
+      if (!src) return ball(COLORS[i]);
       try {
-        return customBubble(await loadImage(src), COLORS[i]);
+        return photoBall(await loadImage(src), COLORS[i]);
       } catch {
-        return defaultBubble(i);
+        return ball(COLORS[i]);
       }
     }),
   );
