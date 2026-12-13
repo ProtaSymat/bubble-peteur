@@ -1,12 +1,7 @@
 import { sound } from "./sound.js";
 
-export const VIEW_W = 628;
-export const VIEW_H = 556;
-
 const INK = "#1b1b3a";
 const FONT = '"Luckiest Guy", "Arial Black", sans-serif';
-const COLUMNS = 15;
-const ROWS = 14;
 const TILE = 40;
 const ROW_H = 34;
 const R = 20;
@@ -15,13 +10,8 @@ const SPEED = 1000;
 const SHOTS_PER_ROW = 5;
 const BOARD_X = 4;
 const BOARD_Y = 6;
-const BOARD_W = COLUMNS * TILE + TILE / 2;
-const FIELD_BOTTOM = BOARD_Y + (ROWS - 1) * ROW_H + TILE / 2;
-const DEADLINE = BOARD_Y + (ROWS - 2) * ROW_H + TILE + 3;
-const SHOOTER_X = BOARD_X + BOARD_W / 2;
-const SHOOTER_Y = 512;
-const NEXT_X = SHOOTER_X - 96;
-const NEXT_Y = 522;
+const HUD_H = 88;
+const MAX_DPR = 2;
 const MIN_ANGLE = 8;
 const MAX_ANGLE = 172;
 const GUIDE_LENGTH = 1100;
@@ -41,6 +31,26 @@ const COMBOS = [
 const LEFT_KEYS = ["ArrowLeft", "KeyA", "KeyQ"];
 const RIGHT_KEYS = ["ArrowRight", "KeyD"];
 const SHOOT_KEYS = ["Space", "Enter", "ArrowUp", "KeyW", "KeyZ"];
+
+const LANDSCAPE = { columns: 15, rows: 14 };
+const PORTRAIT_COLUMNS = 11;
+const PORTRAIT_ROWS = [14, 18];
+
+function layoutSize(columns, rows) {
+  return {
+    w: BOARD_X * 2 + columns * TILE + TILE / 2,
+    h: BOARD_Y + (rows - 1) * ROW_H + TILE / 2 + HUD_H,
+  };
+}
+
+// Plateau en portrait sur téléphone, plateau d'origine en paysage.
+export function pickLayout(availW, availH) {
+  const ratio = availW / Math.max(1, availH);
+  if (ratio >= 1) return LANDSCAPE;
+  const w = layoutSize(PORTRAIT_COLUMNS, 1).w;
+  const rows = Math.round((w / ratio - HUD_H - BOARD_Y - TILE / 2) / ROW_H) + 1;
+  return { columns: PORTRAIT_COLUMNS, rows: clamp(rows, PORTRAIT_ROWS[0], PORTRAIT_ROWS[1]) };
+}
 
 const rad = (d) => (d * Math.PI) / 180;
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -89,17 +99,52 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
   let skin = sprites;
   let scale = 1;
 
-  const tiles = [];
-  for (let c = 0; c < COLUMNS; c++) {
-    tiles[c] = [];
-    for (let r = 0; r < ROWS; r++) {
-      tiles[c][r] = { c, r, type: -1, processed: false, removed: false, kx: 0, ky: 0, kick: 0, squash: 0 };
+  let COLUMNS = 0;
+  let ROWS = 0;
+  let VIEW_W = 0;
+  let VIEW_H = 0;
+  let BOARD_W = 0;
+  let FIELD_BOTTOM = 0;
+  let DEADLINE = 0;
+  let SHOOTER_X = 0;
+  let SHOOTER_Y = 0;
+  let NEXT_X = 0;
+  let NEXT_Y = 0;
+  let FILL_ROWS = 0;
+  let portrait = false;
+  let tiles = [];
+
+  function configure({ columns, rows }) {
+    if (columns === COLUMNS && rows === ROWS) return false;
+    COLUMNS = columns;
+    ROWS = rows;
+    const size = layoutSize(columns, rows);
+    VIEW_W = size.w;
+    VIEW_H = size.h;
+    portrait = VIEW_W < VIEW_H;
+    BOARD_W = COLUMNS * TILE + TILE / 2;
+    FIELD_BOTTOM = BOARD_Y + (ROWS - 1) * ROW_H + TILE / 2;
+    DEADLINE = BOARD_Y + (ROWS - 2) * ROW_H + TILE + 3;
+    SHOOTER_X = BOARD_X + BOARD_W / 2;
+    SHOOTER_Y = FIELD_BOTTOM + 44;
+    NEXT_X = SHOOTER_X - (portrait ? 84 : 96);
+    NEXT_Y = FIELD_BOTTOM + 54;
+    FILL_ROWS = Math.max(7, ROWS - 8);
+    tiles = [];
+    for (let c = 0; c < COLUMNS; c++) {
+      tiles[c] = [];
+      for (let r = 0; r < ROWS; r++) {
+        tiles[c][r] = { c, r, type: -1, processed: false, removed: false, kx: 0, ky: 0, kick: 0, squash: 0 };
+      }
     }
+    resize();
+    return true;
   }
 
   const player = { angle: 90, current: 0, next: 0, reload: 1, recoil: 0 };
   const shot = { x: 0, y: 0, angle: 90, type: 0, trail: [] };
   const keys = { left: false, right: false };
+  const touch = { id: null, cancel: false };
 
   let state = "idle";
   let score = 0;
@@ -115,6 +160,7 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
   let loseSweep = -1;
   let danger = false;
   let won = false;
+  let queued = false;
   let last = 0;
 
   function eachTile(fn) {
@@ -188,8 +234,9 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
   }
 
   function hitsTile(x, y) {
-    for (let c = 0; c < COLUMNS; c++) {
-      for (let r = 0; r < ROWS; r++) {
+    const g = gridAt(x, y);
+    for (let c = Math.max(0, g.c - 2); c <= Math.min(COLUMNS - 1, g.c + 2); c++) {
+      for (let r = Math.max(0, g.r - 1); r <= Math.min(ROWS - 1, g.r + 1); r++) {
         if (tiles[c][r].type < 0) continue;
         const p = center(c, r);
         const dx = p.x - x;
@@ -269,7 +316,7 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
         }
         count++;
         const tile = tiles[c][r];
-        tile.type = r < ROWS / 2 ? color : -1;
+        tile.type = r < FILL_ROWS ? color : -1;
         tile.kick = 0;
         tile.squash = 0;
       }
@@ -295,6 +342,7 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
     loseSweep = -1;
     danger = false;
     won = false;
+    queued = false;
     createLevel();
     player.next = randomColor();
     nextBubble();
@@ -306,7 +354,13 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
     sound.startMusic();
   }
 
+  // Un tir demandé trop tôt (bulle encore en vol, recharge) part dès que possible.
+  function requestShot() {
+    if (state === "ready" || state === "shooting") queued = true;
+  }
+
   function shoot() {
+    queued = false;
     if (state !== "ready" || player.reload < 0.85) return;
     shot.x = SHOOTER_X;
     shot.y = SHOOTER_Y;
@@ -418,6 +472,7 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
     score += gained;
     popup("+" + gained, clamp(origin.x, 70, VIEW_W - 70), origin.y - 6, 24 + Math.min(16, total));
     sound.fart(Math.min(1, total / 12));
+    buzz(Math.min(45, 12 + total * 3));
     if (floating.length) sound.fall();
     shake = Math.min(12, 3 + total * 0.5);
 
@@ -442,6 +497,7 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
     slide = ROW_H;
     shake = Math.max(shake, 6);
     sound.rumble();
+    buzz(30);
   }
 
   function checkDanger() {
@@ -462,6 +518,7 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
         shake = 8;
         sound.stopMusic();
         sound.lose();
+        buzz([70, 50, 120]);
         return true;
       }
     }
@@ -476,7 +533,8 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
     sound.stopMusic();
     sound.win();
     banner("Bravo !");
-    popup("+1000 bonus", VIEW_W / 2, 300, 30);
+    popup("+1000 bonus", VIEW_W / 2, FIELD_BOTTOM * 0.6, 30);
+    buzz([30, 40, 30, 40, 60]);
     for (let i = 0; i < 70; i++) {
       effects.push({
         kind: "spark",
@@ -500,6 +558,10 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
       writeBest(best);
     }
     onEnd({ won, score, best, record });
+  }
+
+  function buzz(pattern) {
+    if (sound.sfx && navigator.vibrate) navigator.vibrate(pattern);
   }
 
   function sparks(x, y, color, n, speed = 260) {
@@ -577,6 +639,8 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
       if (t.squash > 0) t.squash = Math.max(0, t.squash - dt / 0.35);
     });
     if (state === "shooting") stepShot(dt);
+    if (queued && state === "ready" && player.reload >= 0.85) shoot();
+    if (state !== "ready" && state !== "shooting") queued = false;
     if (loseSweep >= 0) loseSweep += dt;
     if (state === "ending") {
       endTimer -= dt;
@@ -595,6 +659,12 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
     ctx.scale(sx, sy);
     ctx.drawImage(img, -R, -R, R * 2, R * 2);
     ctx.restore();
+  }
+
+  function fitSize(text, size, maxWidth) {
+    ctx.font = `${size}px ${FONT}`;
+    const w = ctx.measureText(text).width * 1.1;
+    return w > maxWidth ? size * (maxWidth / w) : size;
   }
 
   function outlinedText(text, x, y, size, fill, stroke = INK, shadow = 0) {
@@ -766,10 +836,10 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
         const s = e.t < 0.3 ? easeOutBack(e.t / 0.3) : 1;
         ctx.save();
         ctx.globalAlpha = k > 0.75 ? 1 - (k - 0.75) / 0.25 : 1;
-        ctx.translate(VIEW_W / 2, 220);
+        ctx.translate(VIEW_W / 2, FIELD_BOTTOM * 0.42);
         ctx.rotate(-0.06 + Math.sin(e.t * 9) * 0.03);
         ctx.scale(s, s);
-        outlinedText(e.text, 0, 0, 58, "#ff8a1f", INK, 5);
+        outlinedText(e.text, 0, 0, fitSize(e.text, 58, VIEW_W - 50), "#ff8a1f", INK, 5);
         ctx.restore();
       }
     }
@@ -786,16 +856,20 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
     ctx.fillStyle = INK;
     ctx.fillRect(0, top, VIEW_W, 4);
 
-    outlinedText("Nouvelle ligne", 88, top + 30, 15, "#ffffff");
+    const rowX = portrait ? 62 : 88;
+    const scoreX = VIEW_W - (portrait ? 62 : 80);
+    const side = portrait ? 108 : 140;
+    outlinedText("Nouvelle ligne", rowX, top + 30, fitSize("Nouvelle ligne", 15, side), "#ffffff");
     const left = SHOTS_PER_ROW - turncounter;
     for (let i = 0; i < SHOTS_PER_ROW; i++) {
       const full = i < left;
       const alarm = left === 1 && full && Math.sin(clock * 12) > 0;
-      circle(52 + i * 18, top + 58, 6.5, full ? (alarm ? "#ff3b3b" : "#ff8a1f") : "#fff3c4", INK, 2.5);
+      circle(rowX - 36 + i * 18, top + 58, 6.5, full ? (alarm ? "#ff3b3b" : "#ff8a1f") : "#fff3c4", INK, 2.5);
     }
 
-    outlinedText("Score", 548, top + 28, 17, "#ffffff");
-    outlinedText(String(Math.round(shownScore)), 548, top + 60, 30, "#ff8a1f");
+    const shown = String(Math.round(shownScore));
+    outlinedText("Score", scoreX, top + 28, 17, "#ffffff");
+    outlinedText(shown, scoreX, top + 60, fitSize(shown, 30, side), "#ff8a1f");
 
     circle(NEXT_X, NEXT_Y, 25, "#fff3c4", INK, 3);
   }
@@ -856,7 +930,7 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
     if (shake > 0) ctx.translate(rand(-shake, shake), rand(-shake, shake));
     drawField();
     drawTiles();
-    if (state === "ready") drawGuide();
+    if (state === "ready" && !touch.cancel) drawGuide();
     drawShot();
     drawEffects(false);
     drawHud();
@@ -875,38 +949,75 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
-    if (!rect.width) return;
-    const ratio = window.devicePixelRatio || 1;
+    if (!rect.width || !VIEW_W) return;
+    const ratio = Math.min(window.devicePixelRatio || 1, MAX_DPR);
     canvas.width = Math.round(rect.width * ratio);
     canvas.height = Math.round((rect.width * ratio * VIEW_H) / VIEW_W);
     scale = canvas.width / VIEW_W;
   }
 
-  function aim(clientX, clientY) {
+  function toView(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    const x = ((clientX - rect.left) / rect.width) * VIEW_W;
-    const y = ((clientY - rect.top) / rect.height) * VIEW_H;
+    return {
+      x: ((clientX - rect.left) / rect.width) * VIEW_W,
+      y: ((clientY - rect.top) / rect.height) * VIEW_H,
+    };
+  }
+
+  function aim(clientX, clientY) {
+    const { x, y } = toView(clientX, clientY);
     const a = (Math.atan2(SHOOTER_Y - y, x - SHOOTER_X) * 180) / Math.PI;
     player.angle = a < 0 ? (a < -90 ? MAX_ANGLE : MIN_ANGLE) : clamp(a, MIN_ANGLE, MAX_ANGLE);
   }
 
+  // Doigt glissé sous le canon : le tir est annulé et le guide disparaît.
+  function aimTouch(clientX, clientY) {
+    touch.cancel = toView(clientX, clientY).y > SHOOTER_Y - 6;
+    if (!touch.cancel && canAim()) aim(clientX, clientY);
+  }
+
+  const canAim = () => state === "ready" || state === "shooting";
+
+  // Souris : on vise au survol et on tire au clic.
+  // Doigt / stylet : on glisse pour viser (le guide suit) et on tire en lâchant.
   window.addEventListener("pointermove", (e) => {
-    if (state === "ready" || state === "shooting") aim(e.clientX, e.clientY);
+    if (e.pointerType !== "mouse") {
+      if (e.pointerId === touch.id) aimTouch(e.clientX, e.clientY);
+      return;
+    }
+    if (touch.id === null && canAim()) aim(e.clientX, e.clientY);
   });
   canvas.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
     e.preventDefault();
-    if (state !== "ready") return;
-    aim(e.clientX, e.clientY);
-    shoot();
+    if (e.pointerType === "mouse") {
+      if (e.button !== 0 || !canAim()) return;
+      aim(e.clientX, e.clientY);
+      requestShot();
+      return;
+    }
+    if (touch.id !== null) return;
+    touch.id = e.pointerId;
+    canvas.setPointerCapture?.(e.pointerId);
+    aimTouch(e.clientX, e.clientY);
   });
+  const release = (e, fire) => {
+    if (e.pointerId !== touch.id) return;
+    touch.id = null;
+    const cancelled = touch.cancel;
+    touch.cancel = false;
+    if (fire && !cancelled) requestShot();
+  };
+  canvas.addEventListener("pointerup", (e) => release(e, true));
+  canvas.addEventListener("pointercancel", (e) => release(e, false));
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
   window.addEventListener("blur", () => {
     keys.left = false;
     keys.right = false;
+    touch.id = null;
+    touch.cancel = false;
   });
   new ResizeObserver(resize).observe(canvas);
-  resize();
+  configure(LANDSCAPE);
 
   reset();
   player.reload = 1;
@@ -920,6 +1031,17 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
     get state() {
       return state;
     },
+    get ratio() {
+      return VIEW_W / VIEW_H;
+    },
+    // Change de plateau seulement hors partie : en jeu on garde la grille et on la remet juste à l'échelle.
+    layout(availW, availH) {
+      if (state !== "idle" && state !== "over") return false;
+      if (!configure(pickLayout(availW, availH))) return false;
+      reset();
+      player.reload = 1;
+      return true;
+    },
     setSprites(next) {
       skin = next;
     },
@@ -927,7 +1049,7 @@ export function createGame(canvas, { sprites, colors, onEnd }) {
       if (LEFT_KEYS.includes(code)) keys.left = true;
       else if (RIGHT_KEYS.includes(code)) keys.right = true;
       else if (SHOOT_KEYS.includes(code)) {
-        if (!repeat) shoot();
+        if (!repeat) requestShot();
       } else return false;
       return true;
     },

@@ -2,7 +2,13 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#34a3ee">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Bubble Péteur">
+<meta name="format-detection" content="telephone=no">
 <title>Bubble Péteur</title>
 <script type="module" src="/src/main.js"></script>
 </head>
@@ -13,23 +19,29 @@
     <span class="logo-word logo-word--green" data-text="Péteur"></span>
   </h1>
 
-  <div class="stage">
-    <canvas id="viewport" width="628" height="556"></canvas>
+  <div class="arena" id="arena">
+    <div class="stage" id="stage">
+      <canvas id="viewport" width="628" height="556"></canvas>
 
-    <div class="overlay" id="screen-title">
-      <div class="panel">
-        <p class="panel-title">Prêt à péter des bulles&nbsp;?</p>
-        <p class="panel-text">Vise avec la souris et clique pour tirer.<br>Colle 3 têtes pareilles pour les faire éclater&nbsp;!</p>
-        <button class="btn btn--green btn--big" data-play>Jouer</button>
+      <div class="overlay" id="screen-title">
+        <div class="panel">
+          <p class="panel-title">Prêt à péter des bulles&nbsp;?</p>
+          <p class="panel-text">
+            <span class="only-touch">Glisse le doigt pour viser, lâche pour tirer.</span>
+            <span class="only-mouse">Vise avec la souris et clique pour tirer.</span>
+            <br>Colle 3 têtes pareilles pour les faire éclater&nbsp;!
+          </p>
+          <button class="btn btn--green btn--big" data-play>Jouer</button>
+        </div>
       </div>
-    </div>
 
-    <div class="overlay" id="screen-end" hidden>
-      <div class="panel">
-        <p class="panel-title" id="end-title">Perdu&nbsp;!</p>
-        <p class="panel-score">Score <strong id="end-score">0</strong></p>
-        <p class="panel-best" id="end-best">Record 0</p>
-        <button class="btn btn--green btn--big" data-play>Rejouer</button>
+      <div class="overlay" id="screen-end" hidden>
+        <div class="panel">
+          <p class="panel-title" id="end-title">Perdu&nbsp;!</p>
+          <p class="panel-score">Score <strong id="end-score">0</strong></p>
+          <p class="panel-best" id="end-best">Record 0</p>
+          <button class="btn btn--green btn--big" data-play>Rejouer</button>
+        </div>
       </div>
     </div>
   </div>
@@ -43,7 +55,10 @@
 
 <dialog class="panel panel--dialog" id="skins">
   <p class="panel-title">Mets tes têtes dans les bulles&nbsp;!</p>
-  <p class="panel-text">Clique sur une bulle pour choisir une photo, ou fais glisser une image dessus.</p>
+  <p class="panel-text">
+    <span class="only-touch">Touche une bulle pour choisir une photo.</span>
+    <span class="only-mouse">Clique sur une bulle pour choisir une photo, ou fais glisser une image dessus.</span>
+  </p>
   <div class="slots" id="slots"></div>
   <p class="skins-msg" id="skins-msg" role="status"></p>
   <div class="dialog-actions">

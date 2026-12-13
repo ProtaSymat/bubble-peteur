@@ -21,33 +21,47 @@ html,
 body {
   margin: 0;
   height: 100%;
+  overscroll-behavior: none;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
+  position: fixed;
+  inset: 0;
   overflow: hidden;
   color: var(--ink);
   font-family: "Trebuchet MS", Verdana, sans-serif;
-  background: repeating-conic-gradient(from 0deg at 50% 8%, var(--sky) 0deg 9deg, var(--sky-light) 9deg 18deg);
+  background: var(--sky) repeating-conic-gradient(from 0deg at 50% 8%, var(--sky) 0deg 9deg, var(--sky-light) 9deg 18deg);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
+/* Mobile d'abord : logo compact en haut, plateau qui prend toute la place, boutons en bas. */
 .app {
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: clamp(10px, 2vh, 20px);
-  padding: 10px;
+  gap: 6px;
+  padding: max(8px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
+    max(6px, env(safe-area-inset-left));
 }
 
 .logo {
+  flex: none;
   margin: 0;
   display: flex;
   gap: 0.3em;
   font-family: var(--title);
   font-weight: 400;
-  font-size: clamp(30px, 7.5vh, 66px);
+  font-size: clamp(26px, min(8.5vw, 5.5vh), 66px);
   line-height: 1;
   letter-spacing: 0.02em;
   user-select: none;
@@ -81,24 +95,39 @@ body {
   }
 }
 
+.arena {
+  flex: 1 1 auto;
+  align-self: stretch;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px;
+}
+
+/* La largeur exacte est calculée par main.js (fit) pour coller aux proportions du plateau. */
 .stage {
+  --ratio: 1.13;
   position: relative;
-  width: min(calc(100vw - 48px), calc((100dvh - 7.5vh - 145px) * 628 / 556));
-  aspect-ratio: 628 / 556;
-  border: 5px solid var(--ink);
-  border-radius: 16px;
+  flex: none;
+  width: 100%;
+  border: 4px solid var(--ink);
+  border-radius: 12px;
   overflow: hidden;
   background: var(--ink);
-  box-shadow: 0 0 0 6px var(--yellow), 0 0 0 10px var(--ink), 9px 11px 0 10px rgba(27, 27, 58, 0.35);
+  box-shadow: 0 0 0 4px var(--yellow), 0 0 0 7px var(--ink);
+  contain: layout paint;
 }
 
 #viewport {
   display: block;
   width: 100%;
-  height: 100%;
+  height: auto;
+  aspect-ratio: var(--ratio);
   cursor: crosshair;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 .overlay {
@@ -116,7 +145,7 @@ body {
 
 .panel {
   max-width: 440px;
-  padding: 22px 28px 26px;
+  padding: 18px 18px 22px;
   text-align: center;
   background: var(--cream);
   border: 4px solid var(--ink);
@@ -147,7 +176,7 @@ body {
 
 .panel-text {
   margin: 0 0 20px;
-  font-size: clamp(14px, 2vh, 17px);
+  font-size: clamp(15px, 2vh, 17px);
   font-weight: bold;
   line-height: 1.45;
 }
@@ -188,6 +217,7 @@ body {
 }
 
 .btn {
+  min-height: 44px;
   padding: 10px 16px 6px;
   font-family: var(--title);
   font-size: 18px;
@@ -200,12 +230,15 @@ body {
   border-radius: 14px;
   box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.18), inset 0 4px 0 rgba(255, 255, 255, 0.45), 0 5px 0 var(--ink);
   cursor: pointer;
+  touch-action: manipulation;
   transition: transform 0.06s, box-shadow 0.06s;
 }
 
-.btn:hover {
-  transform: translateY(-2px);
-  box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.18), inset 0 4px 0 rgba(255, 255, 255, 0.45), 0 7px 0 var(--ink);
+@media (hover: hover) {
+  .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: inset 0 -5px 0 rgba(0, 0, 0, 0.18), inset 0 4px 0 rgba(255, 255, 255, 0.45), 0 7px 0 var(--ink);
+  }
 }
 
 .btn:active {
@@ -244,17 +277,42 @@ body {
 }
 
 .toolbar {
+  flex: none;
   display: flex;
-  flex-wrap: wrap;
   justify-content: center;
-  gap: 12px;
+  gap: 8px;
+  width: 100%;
+  max-width: 480px;
+  padding-bottom: 5px;
+}
+
+.toolbar .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 9px 6px 5px;
+  font-size: clamp(13px, 3.9vw, 18px);
+  white-space: nowrap;
+}
+
+@media (max-width: 380px) {
+  .toolbar .btn {
+    padding-inline: 4px;
+    font-size: clamp(12px, 3.7vw, 14px);
+  }
+
+  .toolbar .led {
+    width: 10px;
+    height: 10px;
+    margin-right: 4px;
+    border-width: 2px;
+  }
 }
 
 .led {
   display: inline-block;
   width: 13px;
   height: 13px;
-  margin-right: 8px;
+  margin-right: 6px;
   vertical-align: 1px;
   background: #6cf04a;
   border: 2.5px solid var(--ink);
@@ -316,9 +374,15 @@ body {
   transition: transform 0.12s;
 }
 
-.slot-pick:hover canvas,
-.slot.is-drop canvas {
+.slot.is-drop canvas,
+.slot-pick:active canvas {
   transform: scale(1.1) rotate(-5deg);
+}
+
+@media (hover: hover) {
+  .slot-pick:hover canvas {
+    transform: scale(1.1) rotate(-5deg);
+  }
 }
 
 .slot.is-drop .slot-pick {
@@ -335,8 +399,8 @@ body {
   position: absolute;
   top: -6px;
   right: -6px;
-  width: 24px;
-  height: 24px;
+  width: 28px;
+  height: 28px;
   padding: 0;
   font: bold 15px/1 "Trebuchet MS", Verdana, sans-serif;
   color: #ffffff;
@@ -358,4 +422,116 @@ body {
   flex-wrap: wrap;
   justify-content: center;
   gap: 12px;
+}
+
+.only-touch {
+  display: none;
+}
+
+@media (pointer: coarse) {
+  .only-touch {
+    display: inline;
+  }
+
+  .only-mouse {
+    display: none;
+  }
+}
+
+/* Téléphone à l'horizontale : logo et boutons sur le côté pour garder toute la hauteur au plateau. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .app {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    align-items: center;
+    column-gap: 10px;
+  }
+
+  .logo {
+    grid-column: 1;
+    grid-row: 1;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.05em;
+    font-size: clamp(24px, 9vh, 44px);
+  }
+
+  .arena {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    height: 100%;
+    padding: 7px;
+  }
+
+  .toolbar {
+    grid-column: 1;
+    grid-row: 2;
+    flex-direction: column;
+    width: auto;
+  }
+
+  .toolbar .btn {
+    flex: none;
+    font-size: 15px;
+  }
+
+  .panel {
+    padding: 12px 16px 16px;
+  }
+
+  .panel-title {
+    margin-bottom: 6px;
+  }
+
+  .panel-text {
+    margin-bottom: 12px;
+  }
+}
+
+/* Grand écran : on retrouve le cadre épais et les espacements généreux. */
+@media (min-width: 720px) and (min-height: 640px) {
+  .app {
+    justify-content: center;
+    gap: clamp(10px, 2vh, 20px);
+    padding: 16px;
+  }
+
+  .logo {
+    font-size: clamp(30px, 7.5vh, 66px);
+  }
+
+  .arena {
+    padding: 16px 22px 24px;
+  }
+
+  .stage {
+    border-width: 5px;
+    border-radius: 16px;
+    box-shadow: 0 0 0 6px var(--yellow), 0 0 0 10px var(--ink), 9px 11px 0 10px rgba(27, 27, 58, 0.35);
+  }
+
+  .panel {
+    padding: 22px 28px 26px;
+  }
+
+  .toolbar {
+    gap: 12px;
+    max-width: none;
+    width: auto;
+  }
+
+  .toolbar .btn {
+    flex: none;
+    padding: 10px 16px 6px;
+    font-size: 18px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-word span,
+  .btn--big,
+  .panel-best.is-record {
+    animation: none;
+  }
 }

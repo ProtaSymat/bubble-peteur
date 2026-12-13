@@ -18,9 +18,12 @@ Le jeu compilé se trouve dans `dist/`.
 
 ## Commandes
 
+- Sur mobile : glisse le doigt pour viser, lâche pour tirer (lâcher sous le canon annule le tir)
 - Viser : souris, ← → ou Q / D
 - Tirer : clic gauche, Espace ou ↑
 - Rejouer : clic ou Espace en fin de partie
+
+Sur téléphone en portrait, le plateau passe en 11 colonnes et s'allonge pour remplir l'écran ; à l'horizontale ou sur ordinateur, on garde le plateau d'origine.
 
 ## Mettre ses propres têtes
 

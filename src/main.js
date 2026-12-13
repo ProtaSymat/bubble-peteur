@@ -6,6 +6,8 @@ import { COLORS, COUNT, buildSprites, fileToSquare, readCustom, resetCustom, set
 
 const $ = (selector) => document.querySelector(selector);
 
+const arena = $("#arena");
+const stage = $("#stage");
 const titleScreen = $("#screen-title");
 const endScreen = $("#screen-end");
 const dialog = $("#skins");
@@ -31,6 +33,22 @@ function buildLogo() {
   });
 }
 
+// Le plateau prend toute la place disponible : grille en portrait sur téléphone,
+// grille d'origine en paysage. Le cadre garde exactement les proportions du jeu.
+function fit() {
+  if (!game) return;
+  const box = arena.getBoundingClientRect();
+  const pad = getComputedStyle(arena);
+  const frame = 2 * parseFloat(getComputedStyle(stage).borderLeftWidth);
+  const width = box.width - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight);
+  const height = box.height - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom);
+  if (width <= frame || height <= frame) return;
+  game.layout(width - frame, height - frame);
+  const ratio = game.ratio;
+  stage.style.setProperty("--ratio", ratio);
+  stage.style.width = `${Math.floor(Math.min(width, (height - frame) * ratio + frame))}px`;
+}
+
 function visibleScreen() {
   return [titleScreen, endScreen].find((screen) => !screen.hidden);
 }
@@ -40,6 +58,7 @@ function play() {
   sound.click();
   titleScreen.hidden = true;
   endScreen.hidden = true;
+  fit();
   game.start();
 }
 
@@ -196,6 +215,8 @@ async function boot() {
   await document.fonts.load('40px "Luckiest Guy"').catch(() => {});
   sprites = await buildSprites();
   game = createGame($("#viewport"), { sprites, colors: COLORS, onEnd: showEnd });
+  fit();
+  new ResizeObserver(fit).observe(arena);
   document.querySelectorAll("[data-play]").forEach((button) => button.addEventListener("click", play));
   setupToggle($("#toggle-sfx"), () => sound.sfx, sound.setSfx);
   setupToggle($("#toggle-music"), () => sound.music, sound.setMusic);
