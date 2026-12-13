@@ -75,6 +75,15 @@ function fit() {
   stage.style.width = `${Math.floor(Math.min(width, (height - frame) * ratio + frame))}px`;
 }
 
+function isChristmas(date = new Date()) {
+  const forced = new URLSearchParams(location.search).get("noel");
+  if (forced === "1") return true;
+  if (forced === "0") return false;
+  const month = date.getMonth();
+  const day = date.getDate();
+  return (month === 10 && day >= 30) || month === 11 || (month === 0 && day <= 2);
+}
+
 function visibleScreen() {
   return [titleScreen, endScreen].find((screen) => !screen.hidden);
 }
@@ -428,6 +437,9 @@ async function boot() {
   setupSkins();
   setupBoard();
   setupKeys();
+  if (isChristmas()) {
+    import("./christmas.js").then(({ startChristmas }) => startChristmas({ logo: $(".logo"), stage }));
+  }
 }
 
 boot();

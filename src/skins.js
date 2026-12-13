@@ -121,7 +121,7 @@ export function drawFrame(g, x, y, inner, color) {
   gloss(g, x, y, inner, 0.45);
 }
 
-function ball(color) {
+export function classicBall(color) {
   const [canvas, g] = makeCanvas(SIZE);
   const r = SIZE / 2;
   const line = r * 0.07;
@@ -164,11 +164,11 @@ function photoBall(img, color) {
 export async function buildSprites() {
   return Promise.all(
     custom.map(async (src, i) => {
-      if (!src) return ball(COLORS[i]);
+      if (!src) return classicBall(COLORS[i]);
       try {
         return photoBall(await loadImage(src), COLORS[i]);
       } catch {
-        return ball(COLORS[i]);
+        return classicBall(COLORS[i]);
       }
     }),
   );

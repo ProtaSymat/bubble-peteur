@@ -51,3 +51,9 @@ Ces valeurs ne sont pas secrètes (elles finissent dans le JS du site) : c'est `
 
 Chaque joueur a une seule ligne au classement (son meilleur score), liée à un compte anonyme créé à son premier envoi. Le pseudo est demandé une fois puis les scores suivants partent tout seuls.
 
+## Événement de Noël
+
+Chaque année du 30 novembre au 2 janvier, le jeu passe en mode Noël : neige qui tombe et congère en bas de l'écran, guirlande, sapins décorés avec les boules du jeu, et le Père Noël qui traverse le ciel (une première fois 20 secondes après l'ouverture, puis toutes les 5 minutes). Hors de ces dates, rien n'est chargé.
+
+Pour forcer l'affichage et tester : ajouter `?noel=1` à l'adresse (ou `?noel=0` pour le couper).
+
